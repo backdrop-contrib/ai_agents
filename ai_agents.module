@@ -984,6 +984,33 @@ function ai_agents_ai_tools() {
 }
 
 /**
+ * Implements hook_ai_tools_alter().
+ *
+ * An agent that has a tool that reads images can pass on what it read, so it
+ * follows the same rule as that tool. Agents can hold other agents, so repeat
+ * until nothing changes.
+ */
+function ai_agents_ai_tools_alter(array &$tools) {
+  $agents = ai_agents_get_agents();
+  do {
+    $changed = FALSE;
+    foreach ($tools as $name => $tool) {
+      $agent_id = $tool['execute_args']['agent_id'] ?? NULL;
+      if (($tool['execute'] ?? '') !== '_ai_agents_as_tool_executor' || !empty($tool['image_input'])) {
+        continue;
+      }
+      foreach (array_filter((array) ($agents[$agent_id]['tools'] ?? [])) as $held) {
+        if (!empty($tools[$held]['image_input'])) {
+          $tools[$name]['image_input'] = TRUE;
+          $changed = TRUE;
+          break;
+        }
+      }
+    }
+  } while ($changed);
+}
+
+/**
  * Executor for agent-as-tool calls.
  *
  * @param array $args
