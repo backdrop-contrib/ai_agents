@@ -53,6 +53,24 @@ class AIAgentOrchestrationTestCase extends BackdropWebTestCase {
   }
 
   /**
+   * An agent that can read images, itself or through another agent, says so.
+   */
+  public function testAgentsThatReadImages() {
+    $agents = ai_agents_get_agents();
+    $agents['reader'] = ['label' => 'Reader', 'tools' => ['ai_image_to_text']];
+    $agents['manager'] = ['label' => 'Manager', 'tools' => ['agent_reader']];
+    // Agents that call each other must not loop forever.
+    $agents['loop_a'] = ['label' => 'A', 'tools' => ['agent_loop_b']];
+    $agents['loop_b'] = ['label' => 'B', 'tools' => ['agent_loop_a']];
+    ai_agents_save_agents($agents);
+    $tools = ai_tools_get_tools();
+    $this->assertTrue(ai_tools_tool_reads_images($tools['agent_reader']), 'An agent with an image tool is marked.');
+    $this->assertTrue(ai_tools_tool_reads_images($tools['agent_manager']), 'So is an agent that holds that agent.');
+    $this->assertFalse(ai_tools_tool_reads_images($tools['agent_sub_agent']), 'Other agents are not.');
+    $this->assertFalse(ai_tools_tool_reads_images($tools['agent_loop_a']), 'Agents that call each other are handled.');
+  }
+
+  /**
    * Dispatching agent_sub_agent tool runs the sub-agent and returns its answer.
    */
   public function testDispatchAgentTool() {
